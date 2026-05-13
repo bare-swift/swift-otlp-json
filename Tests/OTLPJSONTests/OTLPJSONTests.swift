@@ -237,3 +237,76 @@ struct EncodeCommonTests {
         #expect(b.finalize() == #"{"name":"my-scope","version":"1.2.3","attributes":[]}"#)
     }
 }
+
+import TracingOTLP
+
+@Suite("EncodeTraces")
+struct EncodeTracesTests {
+    @Test("minimal span (only required fields)")
+    func minimalSpan() {
+        var b = JSONBuilder()
+        let span = OTLP.Span(
+            traceID: Bytes([UInt8](repeating: 0, count: 16)),
+            spanID: Bytes([UInt8](repeating: 0, count: 8)),
+            name: "test-span",
+            kind: .server,
+            startTimeUnixNano: 1_000_000_000,
+            endTimeUnixNano: 2_000_000_000
+        )
+        EncodeTraces.encodeSpan(span, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""name":"test-span""#))
+        #expect(out.contains(#""kind":2"#))
+        #expect(out.contains(#""startTimeUnixNano":"1000000000""#))
+        #expect(out.contains(#""endTimeUnixNano":"2000000000""#))
+        #expect(out.contains(#""traceId":"AAAAAAAAAAAAAAAAAAAAAA==""#))
+        #expect(out.contains(#""spanId":"AAAAAAAAAAA=""#))
+    }
+
+    @Test("span with status.error")
+    func spanWithErrorStatus() {
+        var b = JSONBuilder()
+        let span = OTLP.Span(
+            traceID: Bytes([UInt8](repeating: 0, count: 16)),
+            spanID: Bytes([UInt8](repeating: 0, count: 8)),
+            name: "n",
+            status: OTLP.Status(message: "boom", code: .error)
+        )
+        EncodeTraces.encodeSpan(span, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""status":{"message":"boom","code":2}"#))
+    }
+
+    @Test("span status omitted when default")
+    func spanStatusDefault() {
+        var b = JSONBuilder()
+        let span = OTLP.Span(
+            traceID: Bytes([UInt8](repeating: 0, count: 16)),
+            spanID: Bytes([UInt8](repeating: 0, count: 8)),
+            name: "n"
+        )
+        EncodeTraces.encodeSpan(span, to: &b)
+        let out = b.finalize()
+        #expect(!out.contains("\"status\""))
+    }
+
+    @Test("span with one event")
+    func spanWithEvent() {
+        var b = JSONBuilder()
+        let event = OTLP.Span.Event(
+            timeUnixNano: 1_500_000_000,
+            name: "ev",
+            attributes: [],
+            droppedAttributesCount: 0
+        )
+        let span = OTLP.Span(
+            traceID: Bytes([UInt8](repeating: 0, count: 16)),
+            spanID: Bytes([UInt8](repeating: 0, count: 8)),
+            name: "n",
+            events: [event]
+        )
+        EncodeTraces.encodeSpan(span, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""events":[{"timeUnixNano":"1500000000","name":"ev","attributes":[]}]"#))
+    }
+}
