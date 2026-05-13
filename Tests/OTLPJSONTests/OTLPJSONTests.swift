@@ -142,3 +142,98 @@ struct JSONBuilderPrimitiveTests {
         #expect(b.finalize() == #"[{"x":1},{"y":2}]"#)
     }
 }
+
+import OTLPExporter
+import Bytes
+
+@Suite("EncodeCommon")
+struct EncodeCommonTests {
+    @Test("AnyValue.string")
+    func anyValueString() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeAnyValue(.string("hello"), to: &b)
+        #expect(b.finalize() == #"{"stringValue":"hello"}"#)
+    }
+
+    @Test("AnyValue.bool")
+    func anyValueBool() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeAnyValue(.bool(true), to: &b)
+        #expect(b.finalize() == #"{"boolValue":true}"#)
+    }
+
+    @Test("AnyValue.int (64-bit → JSON string)")
+    func anyValueInt() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeAnyValue(.int(42), to: &b)
+        #expect(b.finalize() == #"{"intValue":"42"}"#)
+    }
+
+    @Test("AnyValue.double")
+    func anyValueDouble() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeAnyValue(.double(3.14), to: &b)
+        #expect(b.finalize() == #"{"doubleValue":3.14}"#)
+    }
+
+    @Test("AnyValue.bytes (base64)")
+    func anyValueBytes() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeAnyValue(.bytes(Bytes([0xDE, 0xAD])), to: &b)
+        #expect(b.finalize() == #"{"bytesValue":"3q0="}"#)
+    }
+
+    @Test("AnyValue.array")
+    func anyValueArray() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeAnyValue(.array([.string("a"), .int(1)]), to: &b)
+        #expect(b.finalize() == #"{"arrayValue":{"values":[{"stringValue":"a"},{"intValue":"1"}]}}"#)
+    }
+
+    @Test("AnyValue.kvlist")
+    func anyValueKvlist() {
+        var b = JSONBuilder()
+        let kvs: [OTLP.KeyValue] = [OTLP.KeyValue(key: "k", value: .string("v"))]
+        EncodeCommon.encodeAnyValue(.kvlist(kvs), to: &b)
+        #expect(b.finalize() == #"{"kvlistValue":{"values":[{"key":"k","value":{"stringValue":"v"}}]}}"#)
+    }
+
+    @Test("KeyValue")
+    func keyValue() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeKeyValue(OTLP.KeyValue(key: "service.name", value: .string("my-svc")), to: &b)
+        #expect(b.finalize() == #"{"key":"service.name","value":{"stringValue":"my-svc"}}"#)
+    }
+
+    @Test("Resource minimal (empty attributes, zero dropped)")
+    func resourceMinimal() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeResource(OTLP.Resource(), to: &b)
+        #expect(b.finalize() == #"{"attributes":[]}"#)
+    }
+
+    @Test("Resource with attributes + dropped count")
+    func resourceFull() {
+        var b = JSONBuilder()
+        let res = OTLP.Resource(
+            attributes: [OTLP.KeyValue(key: "service.name", value: .string("svc"))],
+            droppedAttributesCount: 2
+        )
+        EncodeCommon.encodeResource(res, to: &b)
+        #expect(b.finalize() == #"{"attributes":[{"key":"service.name","value":{"stringValue":"svc"}}],"droppedAttributesCount":2}"#)
+    }
+
+    @Test("InstrumentationScope minimal")
+    func scopeMinimal() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeScope(OTLP.InstrumentationScope(), to: &b)
+        #expect(b.finalize() == #"{"attributes":[]}"#)
+    }
+
+    @Test("InstrumentationScope with name + version")
+    func scopeFull() {
+        var b = JSONBuilder()
+        EncodeCommon.encodeScope(OTLP.InstrumentationScope(name: "my-scope", version: "1.2.3"), to: &b)
+        #expect(b.finalize() == #"{"name":"my-scope","version":"1.2.3","attributes":[]}"#)
+    }
+}
