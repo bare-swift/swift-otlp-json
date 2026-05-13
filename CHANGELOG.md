@@ -5,7 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - 2026-05-13
 
 ### Added
-- Initial scaffold.
+- `OTLPJSON.encodeTraces(_:) -> String` — `OTLP.ExportTraceServiceRequest` → OTLP/HTTP/JSON.
+- `OTLPJSON.encodeLogs(_:) -> String` — `OTLP.ExportLogsServiceRequest` → OTLP/HTTP/JSON.
+- `OTLPJSON.encodeMetrics(_:) -> String` — `OTLP.ExportMetricsServiceRequest` → OTLP/HTTP/JSON.
+- Internal `JSONBuilder` — hand-rolled JSON writer (no swift-json tree dep) implementing proto3 JSON mapping (64-bit ints as strings, NaN/Inf as strings, bytes as base64).
+- Internal `EncodeCommon` for `OTLP.AnyValue` / `KeyValue` / `Resource` / `InstrumentationScope` — shared across the three signals.
+- Internal `EncodeTraces` / `EncodeLogs` / `EncodeMetrics` — per-signal walkers.
+- 40 tests across 5 suites covering JSONBuilder primitives, common types, traces, logs, and metrics. Includes proto3-mapping-specific cases (64-bit-as-string, NaN/Inf, base64 bytes).
+
+### Dependencies
+- `swift-base64` 0.1+ — base64 byte encoding.
+- `swift-otlp-exporter` 0.1+ — `OTLP.*` common types + metrics.
+- `swift-tracing-otlp` 0.1+ — trace types.
+- `swift-log-otlp` 0.1+ — log types.
+
+(No swift-json, no swift-crypto, no Foundation.)
+
+### Source attribution
+- Clean-room Swift implementation of the OTLP/HTTP/JSON encoding per the OpenTelemetry Protocol specification § 6 (proto3 JSON mapping). No code derived from third-party encoders.
+
+### Limitations (out of scope for v0.1)
+- OTLP/gRPC encoding.
+- JSON → OTLP decoder (encoder-only).
+- HTTP client wiring (callers handle).
+- OTLP/HTTP/protobuf transport (already in swift-tracing-otlp / swift-log-otlp / swift-otlp-exporter).
+- JSON-Lines streaming.
+- Enum-as-string encoding option (integer-only in v0.1).
