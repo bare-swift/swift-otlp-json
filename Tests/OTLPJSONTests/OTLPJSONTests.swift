@@ -310,3 +310,51 @@ struct EncodeTracesTests {
         #expect(out.contains(#""events":[{"timeUnixNano":"1500000000","name":"ev","attributes":[]}]"#))
     }
 }
+
+import LogOTLP
+
+@Suite("EncodeLogs")
+struct EncodeLogsTests {
+    @Test("minimal log record")
+    func minimalLogRecord() {
+        var b = JSONBuilder()
+        let log = OTLP.LogRecord(
+            timeUnixNano: 1_000_000_000,
+            severityNumber: .info,
+            body: .string("hello")
+        )
+        EncodeLogs.encodeLogRecord(log, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""timeUnixNano":"1000000000""#))
+        #expect(out.contains(#""severityNumber":9"#))
+        #expect(out.contains(#""body":{"stringValue":"hello"}"#))
+    }
+
+    @Test("log record with severity text")
+    func logRecordSeverityText() {
+        var b = JSONBuilder()
+        let log = OTLP.LogRecord(
+            timeUnixNano: 0,
+            severityNumber: .warn,
+            severityText: "WARN",
+            body: .string("be careful")
+        )
+        EncodeLogs.encodeLogRecord(log, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""severityText":"WARN""#))
+        #expect(out.contains(#""severityNumber":13"#))
+    }
+
+    @Test("log record without body")
+    func logRecordNoBody() {
+        var b = JSONBuilder()
+        let log = OTLP.LogRecord(
+            timeUnixNano: 1_000_000_000,
+            severityNumber: .info,
+            body: nil
+        )
+        EncodeLogs.encodeLogRecord(log, to: &b)
+        let out = b.finalize()
+        #expect(!out.contains("\"body\""))
+    }
+}
