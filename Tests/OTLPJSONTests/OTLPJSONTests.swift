@@ -358,3 +358,76 @@ struct EncodeLogsTests {
         #expect(!out.contains("\"body\""))
     }
 }
+
+@Suite("EncodeMetrics")
+struct EncodeMetricsTests {
+    @Test("NumberDataPoint with int value")
+    func numberDataPointInt() {
+        var b = JSONBuilder()
+        let dp = OTLP.NumberDataPoint(
+            timeUnixNano: 1_700_000_000_000_000_000,
+            value: .asInt(42)
+        )
+        EncodeMetrics.encodeNumberDataPoint(dp, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""timeUnixNano":"1700000000000000000""#))
+        #expect(out.contains(#""asInt":"42""#))
+    }
+
+    @Test("NumberDataPoint with double value")
+    func numberDataPointDouble() {
+        var b = JSONBuilder()
+        let dp = OTLP.NumberDataPoint(
+            timeUnixNano: 1_000_000_000,
+            value: .asDouble(3.14)
+        )
+        EncodeMetrics.encodeNumberDataPoint(dp, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""asDouble":3.14"#))
+    }
+
+    @Test("Metric with Sum data")
+    func metricSum() {
+        var b = JSONBuilder()
+        let sum = OTLP.Sum(
+            dataPoints: [OTLP.NumberDataPoint(timeUnixNano: 1_000_000_000, value: .asInt(100))],
+            aggregationTemporality: .cumulative,
+            isMonotonic: true
+        )
+        let metric = OTLP.Metric(
+            name: "requests.total",
+            description: "Total requests",
+            unit: "1",
+            data: .sum(sum)
+        )
+        EncodeMetrics.encodeMetric(metric, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""name":"requests.total""#))
+        #expect(out.contains(#""sum":{"#))
+        #expect(out.contains(#""isMonotonic":true"#))
+    }
+
+    @Test("Metric with Gauge data")
+    func metricGauge() {
+        var b = JSONBuilder()
+        let gauge = OTLP.Gauge(
+            dataPoints: [OTLP.NumberDataPoint(timeUnixNano: 1_000_000_000, value: .asDouble(99.5))]
+        )
+        let metric = OTLP.Metric(name: "cpu.utilization", data: .gauge(gauge))
+        EncodeMetrics.encodeMetric(metric, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""name":"cpu.utilization""#))
+        #expect(out.contains(#""gauge":{"#))
+    }
+
+    @Test("Metric with no data (nil)")
+    func metricNoData() {
+        var b = JSONBuilder()
+        let metric = OTLP.Metric(name: "empty")
+        EncodeMetrics.encodeMetric(metric, to: &b)
+        let out = b.finalize()
+        #expect(out.contains(#""name":"empty""#))
+        #expect(!out.contains(#""gauge""#))
+        #expect(!out.contains(#""sum""#))
+    }
+}
