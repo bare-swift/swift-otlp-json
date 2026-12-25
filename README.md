@@ -7,7 +7,7 @@ Part of the [bare-swift](https://github.com/bare-swift) ecosystem. Reuses the ca
 ## Install
 
 ```swift
-.package(url: "https://github.com/bare-swift/swift-otlp-json.git", from: "0.2.0")
+.package(url: "https://github.com/bare-swift/swift-otlp-json.git", from: "0.3.0")
 ```
 
 ```swift
